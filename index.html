@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BINGBONG LABS // STELLAR PROTOCOL ENGINE</title>
+    <style>
+        :root {
+            --bg-color: #020403;
+            --primary-glow: #00ff66;
+            --accent-cyan: #00f3ff;
+            --dim-glow: rgba(0, 51, 17, 0.6);
+            --card-bg: rgba(5, 15, 8, 0.85);
+            --text-color: #d1f7d6;
+            --font-stack: 'Courier New', Courier, monospace;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: var(--font-stack);
+            overflow-x: hidden;
+            position: relative;
+            cursor: crosshair;
+        }
+
+        /* Interactive Canvas */
+        #stellar-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 0;
+            pointer-events: auto;
+        }
+
+        /* CRT Overlay Scanlines */
+        .scanlines {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(
+                to bottom,
+                rgba(255,255,255,0),
+                rgba(255,255,255,0) 50%,
+                rgba(0, 255, 102, 0.03) 50%,
+                rgba(0, 255, 102, 0.03)
+            );
+            background-size: 100% 4px;
+            z-index: 10;
+            pointer-events: none;
+        }
+
+        /* Header Bar */
+        header {
+            text-align: center;
+            padding: 3rem 1rem 2rem 1rem;
+            border-bottom: 1px solid var(--primary-glow);
+            position: relative;
+            z-index: 2;
+            background: rgba(2, 4, 3, 0.85);
+            backdrop-filter: blur(8px);
+            user-select: none;
+        }
+
+        .logo-container {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 15px;
+            margin-bottom: 1rem;
+            cursor: pointer;
+        }
+
+        .logo-svg {
+            width: 60px;
+            height: 60px;
+            filter: drop-shadow(0 0 10px var(--primary-glow));
+            transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .logo-container:hover .logo-svg {
+            transform: rotate(180deg) scale(1.15);
+            filter: drop-shadow(0 0 20px var(--accent-cyan));
+        }
+
+        h1 {
+            font-size: 2.8rem;
+            color: var(--primary-glow);
+            letter-spacing: 6px;
+            text-shadow: 0 0 12px var(--primary-glow);
+            transition: text-shadow 0.3s;
+        }
+
+        h1:hover {
+            text-shadow: 0 0 25px var(--accent-cyan), 0 0 10px #fff;
+        }
+
+        .container {
+            max-width: 1150px;
+            margin: 0 auto;
+            padding: 2rem 1rem;
+            position: relative;
+            z-index: 2;
+        }
+
+        section {
+            margin-bottom: 3.5rem;
+            background: var(--card-bg);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(0, 255, 102, 0.3);
+            padding: 2rem;
+            border-radius: 6px;
+            box-shadow: 0 0 25px rgba(0, 255, 102, 0.08);
+            transition: border-color 0.3s, box-shadow 0.3s;
+        }
+
+        section:hover {
+            border-color: rgba(0, 243, 255, 0.6);
+            box-shadow: 0 0 30px rgba(0, 243, 255, 0.15);
+        }
+
+        h2 {
+            color: var(--primary-glow);
+            margin-bottom: 1.2rem;
+            border-bottom: 1px dashed var(--primary-glow);
+            display: inline-block;
+            padding-bottom: 0.3rem;
+            letter-spacing: 2px;
+        }
+
+        .prompt::before {
+            content: "RYZER710SM@STELLAR_LABS:~$ ";
+            color: var(--primary-glow);
+            font-weight: bold;
+        }
+
+        /* Interactive Chronometer */
+        .timer-box {
+            font-size: 1.8rem;
+            font-weight: bold;
+            color: #ffffff;
+            text-shadow: 0 0 10px var(--primary-glow);
+            background: rgba(0, 51, 17, 0.4);
+            padding: 1.2rem;
+            border-left: 4px solid var(--primary-glow);
+            margin-top: 1rem;
+            font-variant-numeric: tabular-nums;
+            letter-spacing: 1px;
+            transition: all 0.3s ease;
+            user-select: none;
+        }
+
+        .timer-box:hover {
+            border-left-color: var(--accent-cyan);
+            background: rgba(0, 243, 255, 0.1);
+            text-shadow: 0 0 15px var(--accent-cyan);
+            transform: scale(1.01);
+        }
+
+        /* Project Cards & Dual Buttons */
+        .project-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 1.5rem;
+            margin-top: 1.5rem;
+        }
+
+        .project-card {
+            border: 1px solid rgba(0, 255, 102, 0.3);
+            background: rgba(0, 0, 0, 0.75);
+            border-radius: 4px;
+            padding: 1.2rem;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1), border-color 0.3s, box-shadow 0.3s;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .project-card::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(0, 255, 102, 0.1), transparent);
+            transition: left 0.5s;
+        }
+
+        .project-card:hover::before {
+            left: 100%;
+        }
+
+        .project-card:hover {
+            transform: translateY(-6px) scale(1.02);
+            border-color: var(--accent-cyan);
+            box-shadow: 0 0 25px rgba(0, 243, 255, 0.3);
+        }
+
+        .project-card h3 {
+            color: #ffffff;
+            font-size: 1.1rem;
+            margin-bottom: 0.5rem;
+            word-break: break-word;
+            transition: color 0.3s;
+        }
+
+        .project-card:hover h3 {
+            color: var(--accent-cyan);
+        }
+
+        .project-card p {
+            font-size: 0.85rem;
+            color: #a3dbae;
+            margin-bottom: 1.2rem;
+            line-height: 1.35;
+        }
+
+        .button-group {
+            display: flex;
+            gap: 0.6rem;
+            position: relative;
+            z-index: 3;
+        }
+
+        .btn {
+            flex: 1;
+            display: inline-block;
+            font-size: 0.75rem;
+            font-weight: bold;
+            padding: 0.5rem 0.4rem;
+            text-align: center;
+            border-radius: 3px;
+            text-decoration: none;
+            transition: all 0.2s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .btn-deploy {
+            background: rgba(0, 255, 102, 0.15);
+            color: var(--primary-glow);
+            border: 1px solid var(--primary-glow);
+        }
+
+        .btn-deploy:hover {
+            background: var(--primary-glow);
+            color: #000;
+            box-shadow: 0 0 12px var(--primary-glow);
+            transform: translateY(-2px);
+        }
+
+        .btn-repo {
+            background: rgba(0, 243, 255, 0.1);
+            color: var(--accent-cyan);
+            border: 1px solid var(--accent-cyan);
+        }
+
+        .btn-repo:hover {
+            background: var(--accent-cyan);
+            color: #000;
+            box-shadow: 0 0 12px var(--accent-cyan);
+            transform: translateY(-2px);
+        }
+
+        .links-list {
+            list-style: none;
+        }
+
+        .links-list li {
+            margin-bottom: 0.8rem;
+        }
+
+        a {
+            color: var(--primary-glow);
+            text-decoration: none;
+            transition: all 0.2s;
+        }
+
+        a:hover {
+            text-shadow: 0 0 8px var(--primary-glow);
+            color: #fff;
+        }
+
+        @media (max-width: 600px) {
+            h1 { font-size: 1.8rem; }
+            .timer-box { font-size: 1.1rem; }
+            .button-group { flex-direction: column; }
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="stellar-canvas"></canvas>
+    <div class="scanlines"></div>
+
+    <header>
+        <div class="logo-container" id="interactive-logo">
+            <svg class="logo-svg" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <polygon points="50,5 90,27.5 90,72.5 50,95 10,72.5 10,27.5" stroke="#00ff66" stroke-width="4" fill="none"/>
+                <circle cx="50" cy="50" r="18" stroke="#00f3ff" stroke-width="3" fill="none"/>
+                <path d="M50 20 L50 32 M50 68 L50 80 M24 35 L34 41 M66 59 L76 65 M24 65 L34 59 M66 41 L76 35" stroke="#00ff66" stroke-width="3"/>
+                <circle cx="50" cy="50" r="5" fill="#00f3ff"/>
+            </svg>
+            <h1>BINGBONG LABS</h1>
+        </div>
+        <p class="prompt">INTERACTIVE STELLAR PROTOCOL ENGINE // CLICK SCREEN TO INTERACT</p>
+    </header>
+
+    <div class="container">
+        
+        <section id="identity">
+            <h2>[0x01] SYSTEM_OPERATOR</h2>
+            <p class="prompt" style="margin-bottom: 1rem;">whoami</p>
+            <p style="font-size: 1.1rem; margin-bottom: 1.5rem;">
+                Architect operating out of <strong style="color: #fff;">BINGBONG LABS</strong>. Specialized in web OS environments, physics game engines, and interactive space protocols.
+            </p>
+            
+            <p class="prompt">hobbies --list</p>
+            <ul style="list-style-type: square; margin-left: 2rem; margin-top: 0.5rem;">
+                <li>Web OS & Browser Architecture</li>
+                <li>Physics Simulation & Game Development</li>
+                <li>Stellar Protocols & Interactive Visualizations</li>
+            </ul>
+        </section>
+
+        <section id="tracker">
+            <h2>[0x02] STELLAR_CHRONO_AGE</h2>
+            <p class="prompt">age --live-track</p>
+            <div class="timer-box" id="age-timer">SYNCHRONIZING ORBITAL CLOCK...</div>
+        </section>
+
+        <section id="projects">
+            <h2>[0x03] DEPLOYED_NODES & REPOSITORIES (38)</h2>
+            <p class="prompt">fetch --deployments --all</p>
+            
+            <div class="project-grid" id="repo-grid">
+                </div>
+        </section>
+
+        <section id="networks">
+            <h2>[0x04] NETWORK_NODES</h2>
+            <p class="prompt">netstat --active</p>
+            <ul class="links-list" style="margin-top: 1rem;">
+                <li><strong>E-MAIL:</strong> <a href="mailto:your.email@gmail.com">your.email@gmail.com</a></li>
+                <li><strong>GITHUB:</strong> <a href="https://github.com/RYZER710SM" target="_blank">github.com/RYZER710SM</a></li>
+            </ul>
+        </section>
+
+    </div>
+
+    <script>
+        // --- 1. INTERACTIVE STELLAR PROTOCOL CANVAS ENGINE ---
+        const canvas = document.getElementById('stellar-canvas');
+        const ctx = canvas.getContext('2d');
+
+        let width = canvas.width = window.innerWidth;
+        let height = canvas.height = window.innerHeight;
+
+        window.addEventListener('resize', () => {
+            width = canvas.width = window.innerWidth;
+            height = canvas.height = window.innerHeight;
+            initNodes();
+        });
+
+        // Mouse Tracker
+        const mouse = { x: width / 2, y: height / 2, active: false };
+
+        window.addEventListener('mousemove', (e) => {
+            mouse.x = e.clientX;
+            mouse.y = e.clientY;
+            mouse.active = true;
+        });
+
+        // Click Ripple Pulse Array
+        const pulses = [];
+        window.addEventListener('click', (e) => {
+            pulses.push({
+                x: e.clientX,
+                y: e.clientY,
+                radius: 5,
+                maxRadius: 180,
+                alpha: 1,
+                color: Math.random() > 0.5 ? '#00ff66' : '#00f3ff'
+            });
+
+            // Burst extra particles on click
+            for (let i = 0; i < 8; i++) {
+                nodes.push(new Node(e.clientX, e.clientY, true));
+            }
+        });
+
+        // Stellar Particle Node Class
+        class Node {
+            constructor(x, y, isBurst = false) {
+                this.x = x || Math.random() * width;
+                this.y = y || Math.random() * height;
+                this.vx = (Math.random() - 0.5) * (isBurst ? 3 : 1);
+                this.vy = (Math.random() - 0.5) * (isBurst ? 3 : 1);
+                this.radius = Math.random() * 2 + 1;
+                this.color = Math.random() > 0.3 ? '#00ff66' : '#00f3ff';
+                this.life = isBurst ? 120 : Infinity;
+            }
+
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+
+                // Bounce off edges
+                if (this.x < 0 || this.x > width) this.vx *= -1;
+                if (this.y < 0 || this.y > height) this.vy *= -1;
+
+                if (this.life !== Infinity) this.life--;
+            }
+
+            draw() {
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                ctx.fillStyle = this.color;
+                ctx.fill();
+            }
+        }
+
+        let nodes = [];
+        function initNodes() {
+            nodes = [];
+            const nodeCount = Math.floor((width * height) / 12000);
+            for (let i = 0; i < nodeCount; i++) {
+                nodes.push(new Node());
+            }
+        }
+        initNodes();
+
+        // Main Animation Loop
+        function animateEngine() {
+            ctx.fillStyle = 'rgba(2, 4, 3, 0.15)';
+            ctx.fillRect(0, 0, width, height);
+
+            // Draw Click Ripples
+            pulses.forEach((pulse, index) => {
+                ctx.beginPath();
+                ctx.arc(pulse.x, pulse.y, pulse.radius, 0, Math.PI * 2);
+                ctx.strokeStyle = pulse.color;
+                ctx.lineWidth = 2;
+                ctx.globalAlpha = pulse.alpha;
+                ctx.stroke();
+                ctx.globalAlpha = 1;
+
+                pulse.radius += 4;
+                pulse.alpha -= 0.015;
+
+                if (pulse.alpha <= 0) {
+                    pulses.splice(index, 1);
+                }
+            });
+
+            // Update & Connect Stellar Nodes
+            for (let i = 0; i < nodes.length; i++) {
+                nodes[i].update();
+                nodes[i].draw();
+
+                // Remove temporary burst particles
+                if (nodes[i].life <= 0) {
+                    nodes.splice(i, 1);
+                    i--;
+                    continue;
+                }
+
+                // Connect nearby nodes
+                for (let j = i + 1; j < nodes.length; j++) {
+                    const dx = nodes[i].x - nodes[j].x;
+                    const dy = nodes[i].y - nodes[j].y;
+                    const dist = Math.sqrt(dx * dx + dy * dy);
+
+                    if (dist < 110) {
+                        ctx.beginPath();
+                        ctx.moveTo(nodes[i].x, nodes[i].y);
+                        ctx.lineTo(nodes[j].x, nodes[j].y);
+                        ctx.strokeStyle = nodes[i].color;
+                        ctx.globalAlpha = (1 - dist / 110) * 0.3;
+                        ctx.lineWidth = 0.8;
+                        ctx.stroke();
+                        ctx.globalAlpha = 1;
+                    }
+                }
+
+                // Connect to Mouse Cursor
+                if (mouse.active) {
+                    const dx = nodes[i].x - mouse.x;
+                    const dy = nodes[i].y - mouse.y;
+                    const dist = Math.sqrt(dx * dx + dy * dy);
+
+                    if (dist < 150) {
+                        ctx.beginPath();
+                        ctx.moveTo(nodes[i].x, nodes[i].y);
+                        ctx.lineTo(mouse.x, mouse.y);
+                        ctx.strokeStyle = '#00f3ff';
+                        ctx.globalAlpha = (1 - dist / 150) * 0.6;
+                        ctx.lineWidth = 1;
+                        ctx.stroke();
+                        ctx.globalAlpha = 1;
+                    }
+                }
+            }
+
+            requestAnimationFrame(animateEngine);
+        }
+        animateEngine();
+
+        // Logo Click Explosion Effect
+        document.getElementById('interactive-logo').addEventListener('click', (e) => {
+            e.stopPropagation();
+            for (let i = 0; i < 25; i++) {
+                pulses.push({
+                    x: window.innerWidth / 2,
+                    y: 80,
+                    radius: i * 3,
+                    maxRadius: 300,
+                    alpha: 1,
+                    color: i % 2 === 0 ? '#00ff66' : '#00f3ff'
+                });
+            }
+        });
+
+        // --- 2. LIVE AGE CHRONOMETER (Feb 4, 2011) ---
+        const birthDate = new Date(2011, 1, 4, 0, 0, 0); 
+
+        function updateAge() {
+            const now = new Date();
+            const durationMs = now - birthDate;
+            const millisecondsPerYear = 1000 * 60 * 60 * 24 * 365.25; 
+            const age = durationMs / millisecondsPerYear;
+            document.getElementById('age-timer').innerText = age.toFixed(9) + " YEARS OLD";
+        }
+
+        updateAge();
+        setInterval(updateAge, 33);
+
+        // --- 3. REPOSITORY & DEPLOYMENT URL DATA ---
+        const githubUser = "RYZER710SM";
+
+        const projectsData = [
+            { name: "APERTURESEARCH", desc: "Search engine & data discovery platform.", customDeploy: null },
+            { name: "asfaultdriver", desc: "Arcade racing physics simulation environment.", customDeploy: null },
+            { name: "auctioneer", desc: "Real-time bidding & auction management engine.", customDeploy: null },
+            { name: "aurora", desc: "Core framework and UI architecture suite.", customDeploy: null },
+            { name: "aurorapro", desc: "Advanced edition of the Aurora web platform.", customDeploy: null },
+            { name: "build-bob", desc: "Automated build helper & dev utility tool.", customDeploy: null },
+            { name: "clash-of-hands", desc: "Interactive multiplayer game prototype.", customDeploy: null },
+            { name: "countrysaga", desc: "Geopolitical strategy game simulation.", customDeploy: null },
+            { name: "countrysaga2", desc: "Expanded sequel to CountrySaga strategy game.", customDeploy: null },
+            { name: "countrysaga3", desc: "Third iteration of the global strategy engine.", customDeploy: null },
+            { name: "countryclash-countrysaga2-", desc: "Cross-edition multiplayer spin-off.", customDeploy: null },
+            { name: "f1pro", desc: "Formula racing simulation platform.", customDeploy: null },
+            { name: "f1promaxx", desc: "High-tier graphics and telemetry racing build.", customDeploy: null },
+            { name: "flystrategy", desc: "Aviation tactics & flight route manager.", customDeploy: null },
+            { name: "footballers", desc: "Sports statistics & team simulation database.", customDeploy: null },
+            { name: "formulaonline", desc: "Online multiplayer racing engine.", customDeploy: null },
+            { name: "formulapro", desc: "Motorsport telemetry tracker system.", customDeploy: null },
+            { name: "invisiblehideoutsbackrooms", desc: "Procedural maze generation horror game.", customDeploy: null },
+            { name: "medievalrunner", desc: "Endless medieval runner game.", customDeploy: null },
+            { name: "orbital-commandv2", desc: "Orbital dashboard & space station command v2.", customDeploy: null },
+            { name: "orbital-commandv3", desc: "Next-gen Stellar orbital command UI v3.", customDeploy: null },
+            { name: "penaltykings", desc: "Arcade penalty shootout gameplay build.", customDeploy: null },
+            { name: "piratesofoceania", desc: "Naval strategy & ocean exploration game.", customDeploy: null },
+            { name: "piratesofpacific", desc: "Pacific theater naval adventure framework.", customDeploy: null },
+            { name: "projectascension", desc: "RPG level progression engine core.", customDeploy: null },
+            { name: "projectascensionpro", desc: "Pro release of Project Ascension RPG.", customDeploy: null },
+            { name: "roguelike", desc: "Procedural dungeon crawler architecture.", customDeploy: null },
+            { name: "trainindia", desc: "Indian railway system simulation environment.", customDeploy: null },
+            { name: "voxelora", desc: "3D Voxel graphics engine experiment.", customDeploy: null },
+            { name: "zypher-browse", desc: "Lightweight browser interface engine.", customDeploy: null },
+            { name: "zypher-browse-aurora", desc: "Aurora UI skin for Zypher Browser.", customDeploy: null },
+            { name: "zypherbrowse", desc: "Alternative distribution of Zypher Browser.", customDeploy: null },
+            { name: "zypher-web-os", desc: "Browser-based web desktop OS engine.", customDeploy: null },
+            { name: "zypher-2pro-web-os", desc: "2nd Gen Web OS with window management.", customDeploy: null },
+            { name: "zypher-ultra-aurora", desc: "Ultra edition featuring Aurora web suite.", customDeploy: null },
+            { name: "zypherultra3", desc: "Version 3 of Zypher Ultra ecosystem.", customDeploy: null },
+            { name: "portfolio", desc: "Personal developer portfolio repository.", customDeploy: null },
+            { name: "portfolioneu", desc: "Next-gen portfolio interface prototype.", customDeploy: null }
+        ];
+
+        const grid = document.getElementById('repo-grid');
+
+        projectsData.forEach(item => {
+            const cleanRepoName = item.name.replace(/\/$/, '');
+            const repoUrl = `https://github.com/${githubUser}/${cleanRepoName}`;
+            const deployUrl = item.customDeploy ? item.customDeploy : `https://${githubUser.toLowerCase()}.github.io/${cleanRepoName}/`;
+
+            const card = document.createElement('div');
+            card.className = 'project-card';
+            card.innerHTML = `
+                <div>
+                    <h3>${item.name}</h3>
+                    <p>${item.desc}</p>
+                </div>
+                <div class="button-group">
+                    <a class="btn btn-deploy" href="${deployUrl}" target="_blank">LAUNCH DEPLOYMENT 🚀</a>
+                    <a class="btn btn-repo" href="${repoUrl}" target="_blank">SOURCE CODE 💻</a>
+                </div>
+            `;
+            grid.appendChild(card);
+        });
+    </script>
+</body>
+</html>
